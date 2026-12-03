@@ -1,0 +1,17 @@
+target/
+.mvn/
+*.log
+*.class
+*.jar
+*.war
+*.ear
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+data/
+*.mv.db
+*.trace.db
+.env
+.jqwik-database
