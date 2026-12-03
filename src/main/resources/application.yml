@@ -13,3 +13,11 @@ spring:
     hibernate:
       ddl-auto: update
     open-in-view: false
+
+vaanisetu:
+  ingestion:
+    queue-capacity: 2000
+    worker-threads: 4
+    max-reorder-buffer: 32
+    reorder-timeout-ms: 5000
+    reaper-interval-ms: 500

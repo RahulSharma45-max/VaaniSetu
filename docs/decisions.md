@@ -13,3 +13,12 @@
 ## ADR-003: Strict Version Pinning
 - **Decision**: Pinned Spring Boot `3.4.3`, Java `21`, `jqwik` `1.9.2`, Maven plugins (`3.13.0`, `3.5.2`, `3.4.3`), and Docker base images (`maven:3.9.9-eclipse-temurin-21-jammy`, `eclipse-temurin:21.0.5_11-jre-jammy`).
 - **Why**: Eliminates non-reproducible builds and satisfies Yubi's zero-`latest` requirement.
+
+## ADR-004: Bounded Queue + Per-Call Reorder Buffer for Ingestion
+- **Decision**: Ingested events pass through a bounded `ArrayBlockingQueue` (returning HTTP `429` when full) and a per-`(tenantId, callId)` `TreeMap` reorder buffer (`CallSequenceBuffer`) before rule evaluation.
+- **Alternatives considered**: Rejecting out-of-order events immediately or using an unbounded queue.
+- **Why**: Bounded queues prevent OOM under traffic bursts (backpressure), and per-call `TreeMap` buffering ensures `AUTH_SUCCESS` / `CONSENT_GIVEN` delivered slightly out-of-order are evaluated in logical `seq` order while stuck events expire to `dead_letters`.
+
+## ADR-005: Tenant Isolation via Composite Keys & Mandatory Query Scoping
+- **Decision**: Every DB table (`events`, `violations`, `dead_letters`) has `tenant_id` indexed, `events` enforces a unique `(tenant_id, event_id)` constraint for idempotency, and all `GET` endpoints require `tenantId` (query param or `X-Tenant-Id` header).
+- **Why**: Prevents cross-tenant reads and guarantees idempotent event processing per tenant.

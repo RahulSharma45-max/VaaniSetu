@@ -24,6 +24,6 @@ run: down build
 	@echo "Health OK. Running Phase 1 smoke check..."
 	@curl -sf -X POST http://localhost:$(PORT)/api/events \
 		-H "Content-Type: application/json" \
-		-d '{"eventId":"evt-smoke-1","callId":"call-smoke-1","tenantId":"tenant-demo","agentId":"agent-1","seq":1,"speaker":"AGENT","eventType":"AGENT_SPEECH","timestamp":"2026-12-03T10:00:00Z","payload":{"text":"Your account balance is 45000 INR"},"schemaVersion":"1.0"}'
+		-d '{"eventId":"evt-smoke-1","callId":"call-smoke-1","tenantId":"tenant-demo","agentId":"agent-1","seq":0,"speaker":"AGENT","eventType":"AGENT_SPEECH","timestamp":"2026-12-03T10:00:00Z","payload":{"text":"Your account balance is 45000 INR"},"schemaVersion":"1.0"}'
 	@echo ""
 	@echo "VaaniSetu Phase 1 smoke check complete."
