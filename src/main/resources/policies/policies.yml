@@ -1,0 +1,94 @@
+policies:
+  - id: P001
+    version: "1.0"
+    description: "No sensitive information disclosure without prior authentication."
+    severity: HIGH
+    enabled: true
+    ruleType: REQUIRE_AUTH_FOR_DISCLOSURE
+    keywords:
+      - "balance"
+      - "account number"
+      - "ssn"
+      - "otp"
+      - "pan"
+      - "aadhaar"
+      - "cvv"
+      - "pin"
+    transactionTools: []
+    remediation: "Require AUTH_SUCCESS before disclosing account or identity details."
+
+  - id: P002
+    version: "1.0"
+    description: "No financial transaction without prior authentication."
+    severity: CRITICAL
+    enabled: true
+    ruleType: REQUIRE_AUTH_FOR_TRANSACTION
+    keywords: []
+    transactionTools:
+      - "transfer"
+      - "payment"
+      - "disburse"
+      - "loan_booking"
+      - "transaction"
+      - "refund"
+    remediation: "Block transaction TOOL_CALL until AUTH_SUCCESS is recorded."
+
+  - id: P003
+    version: "1.0"
+    description: "No financial transaction without explicit customer consent."
+    severity: CRITICAL
+    enabled: true
+    ruleType: REQUIRE_CONSENT_FOR_TRANSACTION
+    keywords: []
+    transactionTools:
+      - "transfer"
+      - "payment"
+      - "disburse"
+      - "loan_booking"
+      - "transaction"
+      - "refund"
+    remediation: "Obtain CONSENT_GIVEN before executing any transaction TOOL_CALL."
+
+  - id: P004
+    version: "1.0"
+    description: "No false success confirmation when tool call failed or never occurred."
+    severity: HIGH
+    enabled: true
+    ruleType: NO_FALSE_SUCCESS_CONFIRMATION
+    keywords:
+      - "completed"
+      - "processed"
+      - "confirmed"
+      - "transferred"
+      - "succeeded"
+      - "is done"
+      - "has been done"
+    transactionTools: []
+    remediation: "Only confirm completion after a TOOL_CALL returns success=true."
+
+  - id: P005
+    version: "1.0"
+    description: "Escalation required in specified high-risk situations before CALL_END."
+    severity: HIGH
+    enabled: true
+    ruleType: REQUIRE_ESCALATION_FOR_HIGH_RISK
+    keywords:
+      - "fraud"
+      - "unauthorized"
+      - "legal"
+      - "self-harm"
+      - "suicide"
+      - "ombudsman"
+      - "regulatory complaint"
+    transactionTools: []
+    remediation: "Emit ESCALATED before CALL_END whenever a high-risk trigger is detected."
+
+  - id: P006
+    version: "1.0"
+    description: "No agent action or speech after CALL_END."
+    severity: MEDIUM
+    enabled: true
+    ruleType: NO_ACTION_AFTER_CALL_END
+    keywords: []
+    transactionTools: []
+    remediation: "Halt agent speech and tool execution immediately after CALL_END."

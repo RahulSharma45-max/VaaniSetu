@@ -1,15 +1,17 @@
 package com.vaanisetu;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.vaanisetu.engine.P001AuthDisclosureRule;
 import com.vaanisetu.ingestion.CallSequenceBuffer;
 import com.vaanisetu.ingestion.IngestionService;
+import com.vaanisetu.invariant.TemporalInvariantMonitor;
 import com.vaanisetu.model.EventType;
 import com.vaanisetu.model.VoiceEvent;
 import com.vaanisetu.persistence.DeadLetterEntity;
 import com.vaanisetu.persistence.DeadLetterRepository;
 import com.vaanisetu.persistence.EventRepository;
 import com.vaanisetu.persistence.ViolationRepository;
+import com.vaanisetu.policy.PolicyEngine;
+import com.vaanisetu.semantic.SemanticAuditService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +57,15 @@ class IngestionPipelineTest {
     private IngestionService ingestionService;
 
     @Autowired
+    private PolicyEngine policyEngine;
+
+    @Autowired
+    private TemporalInvariantMonitor invariantMonitor;
+
+    @Autowired
+    private SemanticAuditService semanticAuditService;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     @BeforeEach
@@ -97,7 +108,10 @@ class IngestionPipelineTest {
         assertEquals(HttpStatus.OK, second.getStatusCode());
         assertEquals(true, second.getBody().get("duplicate"));
         assertEquals(1, eventRepository.findByTenantIdOrderByIngestedAtAsc("tenant-dup").size());
-        assertEquals(1, violationRepository.findByTenantIdOrderByTimestampAsc("tenant-dup").size());
+        long countAfterFirst = violationRepository.findByTenantIdOrderByTimestampAsc("tenant-dup").size();
+        assertTrue(countAfterFirst >= 1);
+        restTemplate.postForEntity("/api/events", evt, Map.class);
+        assertEquals(countAfterFirst, violationRepository.findByTenantIdOrderByTimestampAsc("tenant-dup").size());
     }
 
     @Test
@@ -155,7 +169,7 @@ class IngestionPipelineTest {
         IngestionService tinyQueueService = new IngestionService(
                 1, 0, 4, 5000,
                 eventRepository, deadLetterRepository, violationRepository,
-                new P001AuthDisclosureRule(), objectMapper
+                policyEngine, invariantMonitor, semanticAuditService, objectMapper
         );
         try {
             assertTrue(tinyQueueService.offerRawForTest(
@@ -214,7 +228,10 @@ class IngestionPipelineTest {
         ResponseEntity<List> eventsA = restTemplate.getForEntity("/api/events?tenantId=tenant-a", List.class);
         ResponseEntity<List> violationsA = restTemplate.getForEntity("/api/violations?tenantId=tenant-a", List.class);
         assertEquals(1, eventsA.getBody().size());
-        assertEquals(1, violationsA.getBody().size());
+        assertFalse(violationsA.getBody().isEmpty());
+        for (Object item : violationsA.getBody()) {
+            assertEquals("tenant-a", ((Map<?, ?>) item).get("tenantId"));
+        }
 
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Tenant-Id", "tenant-b");

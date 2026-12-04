@@ -2,8 +2,7 @@ package com.vaanisetu.ingestion;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.vaanisetu.engine.P001AuthDisclosureRule;
-import com.vaanisetu.model.EventType;
+import com.vaanisetu.invariant.TemporalInvariantMonitor;
 import com.vaanisetu.model.Violation;
 import com.vaanisetu.model.VoiceEvent;
 import com.vaanisetu.persistence.DeadLetterEntity;
@@ -12,6 +11,8 @@ import com.vaanisetu.persistence.EventEntity;
 import com.vaanisetu.persistence.EventRepository;
 import com.vaanisetu.persistence.ViolationEntity;
 import com.vaanisetu.persistence.ViolationRepository;
+import com.vaanisetu.policy.PolicyEngine;
+import com.vaanisetu.semantic.SemanticAuditService;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -43,11 +44,12 @@ public class IngestionService implements DisposableBean {
     private final EventRepository eventRepository;
     private final DeadLetterRepository deadLetterRepository;
     private final ViolationRepository violationRepository;
-    private final P001AuthDisclosureRule p001Rule;
+    private final PolicyEngine policyEngine;
+    private final TemporalInvariantMonitor invariantMonitor;
+    private final SemanticAuditService semanticAuditService;
     private final ObjectMapper objectMapper;
 
     private final Map<String, Boolean> seenEventKeys = new ConcurrentHashMap<>();
-    private final Map<String, Boolean> callAuthState = new ConcurrentHashMap<>();
     private volatile boolean running = true;
 
     public IngestionService(
@@ -58,7 +60,9 @@ public class IngestionService implements DisposableBean {
             EventRepository eventRepository,
             DeadLetterRepository deadLetterRepository,
             ViolationRepository violationRepository,
-            P001AuthDisclosureRule p001Rule,
+            PolicyEngine policyEngine,
+            TemporalInvariantMonitor invariantMonitor,
+            SemanticAuditService semanticAuditService,
             ObjectMapper objectMapper) {
         this.queue = new ArrayBlockingQueue<>(queueCapacity);
         this.sequenceBuffer = new CallSequenceBuffer(maxReorderBuffer);
@@ -66,7 +70,9 @@ public class IngestionService implements DisposableBean {
         this.eventRepository = eventRepository;
         this.deadLetterRepository = deadLetterRepository;
         this.violationRepository = violationRepository;
-        this.p001Rule = p001Rule;
+        this.policyEngine = policyEngine;
+        this.invariantMonitor = invariantMonitor;
+        this.semanticAuditService = semanticAuditService;
         this.objectMapper = objectMapper;
         this.workers = workerThreads > 0 ? Executors.newFixedThreadPool(workerThreads) : null;
         for (int i = 0; i < workerThreads; i++) {
@@ -165,13 +171,12 @@ public class IngestionService implements DisposableBean {
     }
 
     private void evaluateAndPersistViolations(VoiceEvent event, List<Violation> collected) {
-        String callKey = event.tenantId() + ":" + event.callId();
-        if (event.eventType() == EventType.AUTH_SUCCESS) {
-            callAuthState.put(callKey, true);
-        }
-        boolean authenticated = callAuthState.getOrDefault(callKey, false);
-
-        p001Rule.evaluate(event, authenticated).ifPresent(v -> {
+        List<Violation> found = new ArrayList<>();
+        found.addAll(policyEngine.evaluate(event));
+        found.addAll(invariantMonitor.verifyEvent(event));
+        // Additive-only: semantic auditor may only append flags, never clear or downgrade deterministic ones
+        semanticAuditService.auditAdditively(event).ifPresent(found::add);
+        for (Violation v : found) {
             collected.add(v);
             violationRepository.save(new ViolationEntity(
                     v.tenantId(),
@@ -183,10 +188,15 @@ public class IngestionService implements DisposableBean {
                     v.detectionMethod(),
                     v.reason(),
                     v.suggestedRemediation(),
-                    serializeJson(Map.of("eventId", event.eventId(), "seq", event.seq(), "payload", event.payload())),
+                    serializeJson(Map.of(
+                            "eventId", event.eventId(),
+                            "seq", event.seq(),
+                            "trace", policyEngine.getCallState(event.tenantId(), event.callId())
+                                    .map(s -> s.getEvidenceTrace()).orElse(List.of())
+                    )),
                     v.timestamp()
             ));
-        });
+        }
     }
 
     @Scheduled(fixedDelayString = "${vaanisetu.ingestion.reaper-interval-ms:500}")

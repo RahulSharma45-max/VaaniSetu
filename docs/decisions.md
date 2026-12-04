@@ -1,4 +1,4 @@
-# Architecture Decisions (`VaaniSetu`)
+﻿# Architecture Decisions (`VaaniSetu`)
 
 ## ADR-001: Deterministic Java Rules as Source of Truth
 - **Decision**: All hard safety policy decisions (`P001`–`P006`) and temporal invariants are evaluated by deterministic Java code. Any LLM/semantic auditor may only add advisory flags.
@@ -22,3 +22,19 @@
 ## ADR-005: Tenant Isolation via Composite Keys & Mandatory Query Scoping
 - **Decision**: Every DB table (`events`, `violations`, `dead_letters`) has `tenant_id` indexed, `events` enforces a unique `(tenant_id, event_id)` constraint for idempotency, and all `GET` endpoints require `tenantId` (query param or `X-Tenant-Id` header).
 - **Why**: Prevents cross-tenant reads and guarantees idempotent event processing per tenant.
+
+## ADR-006: Data-Driven, Versioned YAML Policy Definitions (`P001`–`P006`)
+- **Decision**: Policies `P001`–`P006` (id, version, description, severity, enabled flag, ruleType, keywords, transactionTools, remediation) are loaded from `src/main/resources/policies/policies.yml` via Jackson YAML (`PolicyConfigLoader`).
+- **Alternatives considered**: Hardcoding policy thresholds and keywords inside Java classes.
+- **Why**: Enables auditing policy versions on every emitted violation, toggling policies without code changes, and cleanly separating policy configuration from evaluation logic.
+
+## ADR-007: Runtime Verification Temporal Invariant Monitor
+- **Decision**: `TemporalInvariantMonitor` verifies per-call temporal invariants (`INV-P001`, `INV-P002`, `INV-P003`, `INV-P005`, `INV-P006`) and invalid state transitions (`INV-STATE-001`–`004`) on observed traces, independent of `PolicyEngine`.
+- **Why**: Even if a YAML policy is toggled or edited, structural temporal invariants and state-machine legality are still enforced at runtime. This is **runtime verification of observed traces**, not a static mathematical proof.
+
+## ADR-008: Additive Semantic Auditing with Fail-Safe Recovery
+- **Decision**: Semantic auditing runs behind a `SemanticAuditor` interface and a thread-safe circuit breaker. Semantic findings can add violations but cannot clear, downgrade, or override deterministic policy or invariant violations.
+- **Failure behavior**: Auditor failures, timeouts, malformed findings, and an open circuit leave calls marked `AI_AUDIT_PENDING`; deterministic ingestion and safety evaluation continue.
+- **Recovery**: Pending calls can be re-audited. Recovery checks for an existing semantic violation before persisting another one, preventing duplicate semantic evidence during partial retries within the application instance.
+- **Why**: Keeps deterministic safety decisions independent of model availability and makes recovery safe to retry.
+- **Limitation**: The existence-check-and-insert sequence is not a database-level atomic uniqueness guarantee across multiple application instances.

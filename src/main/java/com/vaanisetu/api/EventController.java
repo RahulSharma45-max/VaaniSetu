@@ -3,12 +3,15 @@ package com.vaanisetu.api;
 import com.vaanisetu.ingestion.IngestionResult;
 import com.vaanisetu.ingestion.IngestionService;
 import com.vaanisetu.model.VoiceEvent;
+import com.vaanisetu.persistence.CallAuditStatusEntity;
+import com.vaanisetu.persistence.CallAuditStatusRepository;
 import com.vaanisetu.persistence.DeadLetterEntity;
 import com.vaanisetu.persistence.DeadLetterRepository;
 import com.vaanisetu.persistence.EventEntity;
 import com.vaanisetu.persistence.EventRepository;
 import com.vaanisetu.persistence.ViolationEntity;
 import com.vaanisetu.persistence.ViolationRepository;
+import com.vaanisetu.semantic.SemanticAuditService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,15 +34,21 @@ public class EventController {
     private final EventRepository eventRepository;
     private final ViolationRepository violationRepository;
     private final DeadLetterRepository deadLetterRepository;
+    private final CallAuditStatusRepository auditStatusRepository;
+    private final SemanticAuditService semanticAuditService;
 
     public EventController(IngestionService ingestionService,
                            EventRepository eventRepository,
                            ViolationRepository violationRepository,
-                           DeadLetterRepository deadLetterRepository) {
+                           DeadLetterRepository deadLetterRepository,
+                           CallAuditStatusRepository auditStatusRepository,
+                           SemanticAuditService semanticAuditService) {
         this.ingestionService = ingestionService;
         this.eventRepository = eventRepository;
         this.violationRepository = violationRepository;
         this.deadLetterRepository = deadLetterRepository;
+        this.auditStatusRepository = auditStatusRepository;
+        this.semanticAuditService = semanticAuditService;
     }
 
     @PostMapping("/events")
@@ -96,6 +105,27 @@ public class EventController {
             @RequestHeader(value = "X-Tenant-Id", required = false) String headerTenantId) {
         String resolvedTenant = resolveTenantId(tenantId, headerTenantId);
         return deadLetterRepository.findByTenantIdOrderByCreatedAtAsc(resolvedTenant);
+    }
+
+    @GetMapping("/audit-status")
+    public List<CallAuditStatusEntity> listAuditStatus(
+            @RequestParam(required = false) String tenantId,
+            @RequestHeader(value = "X-Tenant-Id", required = false) String headerTenantId) {
+        String resolvedTenant = resolveTenantId(tenantId, headerTenantId);
+        return auditStatusRepository.findByTenantId(resolvedTenant);
+    }
+
+    @PostMapping("/audit-pending/recover")
+    public Map<String, Object> recoverPendingAudits(
+            @RequestParam(required = false) String tenantId,
+            @RequestHeader(value = "X-Tenant-Id", required = false) String headerTenantId) {
+        String resolvedTenant = resolveTenantId(tenantId, headerTenantId);
+        int recovered = semanticAuditService.recoverPendingCalls(resolvedTenant);
+        return Map.of(
+                "tenantId", resolvedTenant,
+                "recoveredCalls", recovered,
+                "breakerState", semanticAuditService.getBreakerState().name()
+        );
     }
 
     private String resolveTenantId(String queryTenantId, String headerTenantId) {
