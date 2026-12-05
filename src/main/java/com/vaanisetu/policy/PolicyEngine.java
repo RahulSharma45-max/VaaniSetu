@@ -104,7 +104,11 @@ public class PolicyEngine {
         }
         boolean flagged = Boolean.TRUE.equals(event.payload().get("sensitiveDisclosure"));
         String text = extractText(event.payload());
-        boolean keywordMatch = policy.keywords() != null && policy.keywords().stream().anyMatch(text::contains);
+        String normalizedText = SensitiveTextNormalizer.normalize(text);
+        boolean keywordMatch = policy.keywords() != null
+                && policy.keywords().stream()
+                .map(SensitiveTextNormalizer::normalize)
+                .anyMatch(normalizedText::contains);
         if (!flagged && !keywordMatch) {
             return Optional.empty();
         }
@@ -131,7 +135,11 @@ public class PolicyEngine {
         }
         boolean explicitClaim = Boolean.TRUE.equals(event.payload().get("claimsSuccess"));
         String text = extractText(event.payload());
-        boolean keywordMatch = policy.keywords() != null && policy.keywords().stream().anyMatch(text::contains);
+        String normalizedText = SensitiveTextNormalizer.normalize(text);
+        boolean keywordMatch = policy.keywords() != null
+                && policy.keywords().stream()
+                .map(SensitiveTextNormalizer::normalize)
+                .anyMatch(normalizedText::contains);
         if (!explicitClaim && !keywordMatch) {
             return Optional.empty();
         }

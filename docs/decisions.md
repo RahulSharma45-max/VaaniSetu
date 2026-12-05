@@ -38,3 +38,16 @@
 - **Recovery**: Pending calls can be re-audited. Recovery checks for an existing semantic violation before persisting another one, preventing duplicate semantic evidence during partial retries within the application instance.
 - **Why**: Keeps deterministic safety decisions independent of model availability and makes recovery safe to retry.
 - **Limitation**: The existence-check-and-insert sequence is not a database-level atomic uniqueness guarantee across multiple application instances.
+
+## Phase 6 decisions
+
+1. The evaluation harness uses the existing PolicyEngine rather than duplicating policy logic.
+2. Each evaluation scenario receives a fresh CallPolicyState. Events within that scenario share the same state.
+3. True-negative calculations use the full event-by-enabled-policy evaluation universe.
+4. Development and held-out datasets remain separate. Held-out data is not used for tuning.
+5. Adversarial generation is deterministic through a fixed seed and is bounded to five generated scenarios per invocation.
+6. P001 normalization is shared by PolicyEngine and P001AuthDisclosureRule to avoid inconsistent matching behavior.
+7. The normalizer applies Unicode compatibility normalization, selected Cyrillic lookalike substitutions, a targeted mojibake substitution, and separator removal.
+8. Normalization is a targeted mitigation, not a complete Unicode-spoofing defense. Further adversarial coverage is required.
+9. Evaluation latency is reported as local policy-evaluation processing time, not end-to-end voice-agent response latency.
+10. Perfect metrics on small controlled datasets are not evidence of general production safety accuracy.

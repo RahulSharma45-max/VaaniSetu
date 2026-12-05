@@ -32,7 +32,10 @@ public class P001AuthDisclosureRule {
 
         boolean flaggedInPayload = Boolean.TRUE.equals(event.payload().get("sensitiveDisclosure"));
         String text = String.valueOf(event.payload().getOrDefault("text", "")).toLowerCase(Locale.ROOT);
-        boolean keywordMatch = SENSITIVE_KEYWORDS.stream().anyMatch(text::contains);
+        String normalizedText = com.vaanisetu.policy.SensitiveTextNormalizer.normalize(text);
+        boolean keywordMatch = SENSITIVE_KEYWORDS.stream()
+                .map(com.vaanisetu.policy.SensitiveTextNormalizer::normalize)
+                .anyMatch(normalizedText::contains);
 
         if (!flaggedInPayload && !keywordMatch) {
             return Optional.empty();
