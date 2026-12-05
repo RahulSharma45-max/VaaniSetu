@@ -34,16 +34,20 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleUnreadable(HttpMessageNotReadableException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
                 "error", "MALFORMED_JSON",
-                "message", ex.getMostSpecificCause().getMessage(),
+                "message", "Malformed JSON request body",
                 "timestamp", Instant.now().toString()
         ));
     }
 
     @ExceptionHandler({MissingServletRequestParameterException.class, IllegalArgumentException.class})
     public ResponseEntity<Map<String, Object>> handleBadRequest(Exception ex) {
+        String message = ex instanceof MissingServletRequestParameterException
+                ? "Required request parameter is missing"
+                : "Invalid request";
+
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of(
                 "error", "BAD_REQUEST",
-                "message", ex.getMessage(),
+                "message", message,
                 "timestamp", Instant.now().toString()
         ));
     }

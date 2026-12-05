@@ -54,8 +54,9 @@ public class GeminiSemanticAuditor implements SemanticAuditor {
             ));
 
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + apiKey))
+                    .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"))
                     .header("Content-Type", "application/json")
+                    .header("x-goog-api-key", apiKey)
                     .timeout(Duration.ofSeconds(5))
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();

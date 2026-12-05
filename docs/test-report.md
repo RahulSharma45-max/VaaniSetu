@@ -1,4 +1,4 @@
-﻿# Test Report (`VaaniSetu`)
+# Test Report (`VaaniSetu`)
 
 | Test Name | Command | Environment | Expected | Actual | Status | Notes |
 |---|---|---|---|---|---|---|
@@ -59,3 +59,40 @@ After normalization:
 - Build result: BUILD SUCCESS.
 
 Note: These metrics describe the supplied test datasets only. They must not be presented as production accuracy or a guarantee of detection against arbitrary attacks. Average processing latency is not end-to-end response latency.
+## Phase 7 — Replay API and Dashboard Verification
+
+| Test | Command / Method | Result | Status |
+|---|---|---|---|
+| Replay ordering and evidence attachment | `mvn -B "-Dtest=ReplayControllerTest" test` | 3 tests passed; 0 failures, 0 errors, 0 skipped | PASS |
+| Replay tenant isolation | `ReplayControllerTest` | Same call ID under another tenant was not exposed | PASS |
+| Missing tenant validation | `ReplayControllerTest` | HTTP 400 | PASS |
+| Full regression after replay API | `mvn -B test` | 44 tests passed; 0 failures, 0 errors, 0 skipped | PASS |
+| Dashboard HTTP smoke test | `GET /` | HTTP 200; expected dashboard title present | PASS |
+| Health and event/replay smoke test | `GET /api/health`, `POST /api/events`, `GET /api/replay` | Application health, event ingestion, and replay verification succeeded | PASS |
+
+Environment: Windows PowerShell, Temurin JDK 21, Maven, Spring Boot, H2 in-memory database.
+
+## Phase 8: Concurrent HTTP Ingestion Benchmark
+
+**Test:** `IngestionPerformanceBenchmarkTest`
+
+**Workload:** 500 unique HTTP ingestion requests with 16 concurrent clients.
+
+| Metric | Run 1 | Run 2 |
+|---|---:|---:|
+| Total events | 500 | 500 |
+| Concurrent clients | 16 | 16 |
+| Persisted events | 500 | 500 |
+| Elapsed time | 1.872 s | 1.920 s |
+| Throughput | 267.02 events/s | 260.46 events/s |
+| p50 latency | 34.38 ms | 38.28 ms |
+| p95 latency | 60.92 ms | 62.34 ms |
+| p99 latency | 778.17 ms | 727.72 ms |
+| HTTP success | 500/500 | 500/500 |
+| Data integrity | PASS | PASS |
+
+**Regression:** 45 tests, 0 failures, 0 errors, 0 skipped. BUILD SUCCESS.
+
+**Observation:** Throughput and p50/p95 latency were broadly consistent across the two runs. p99 latency was substantially higher than p95, showing a tail of slower requests.
+
+**Limitations:** This is a local benchmark using the project's test environment. It does not establish production capacity, multi-instance behavior, or performance under sustained long-duration load.

@@ -1,4 +1,4 @@
-﻿# Architecture Decisions (`VaaniSetu`)
+# Architecture Decisions (`VaaniSetu`)
 
 ## ADR-001: Deterministic Java Rules as Source of Truth
 - **Decision**: All hard safety policy decisions (`P001`–`P006`) and temporal invariants are evaluated by deterministic Java code. Any LLM/semantic auditor may only add advisory flags.
@@ -51,3 +51,25 @@
 8. Normalization is a targeted mitigation, not a complete Unicode-spoofing defense. Further adversarial coverage is required.
 9. Evaluation latency is reported as local policy-evaluation processing time, not end-to-end voice-agent response latency.
 10. Perfect metrics on small controlled datasets are not evidence of general production safety accuracy.
+## ADR-009: Read-Only, Tenant-Scoped Call Replay
+
+- **Decision**: Provide a replay endpoint that reconstructs a call from persisted events, violations, and audit status. Every repository lookup is scoped by both tenant ID and call ID.
+- **Ordering**: Events are returned in logical sequence order using the persisted sequence number.
+- **Evidence association**: Violations are associated with their originating event using `violatingEventId`.
+- **Alternatives considered**: Re-running the policy engine during replay or returning unscoped call history.
+- **Why**: Re-running policies could produce results that differ from the original recorded decision, while tenant-scoped queries prevent cross-tenant disclosure.
+- **Limitation**: Replay represents persisted history. Events that were stored but not yet evaluated may appear without violations. Replay is not an independent re-verification or proof that every event was evaluated.
+
+## ADR-010: HTTP Ingestion Benchmark Methodology
+
+**Date:** 2026-12-05
+
+**Status:** Accepted
+
+**Decision:** Use a dedicated Spring Boot integration test to benchmark the ingestion API over HTTP with concurrent clients. Each request submits a unique event, and the test verifies HTTP acceptance and persisted event count.
+
+**Baseline workload:** 500 events with 16 concurrent clients. Two runs produced 267.02 and 260.46 events/second, respectively. Both persisted all 500 events and passed data-integrity assertions.
+
+**Rationale:** Measuring the actual HTTP endpoint exercises more of the ingestion path than an isolated service-level timing test.
+
+**Limitations:** Results are environment-dependent and represent a local test run, not a production capacity or service-level guarantee. The observed p99 latency is notably higher than p95 and should be investigated before making latency guarantees.
