@@ -3,7 +3,7 @@
 **Candidate Name:** Rahul Sharma  
 **Institution & Roll Identifier:** VIT-AP | 23BCE7039  
 **GitHub Repository Link:** https://github.com/RahulSharma45-max/VaaniSetu  
-**Target Commit Hash:** [ADD FINAL COMMIT SHA]
+**Target Commit Hash:** [ab7129caf6d6b372b0b3e55dd0d7188489c57fe2]
 
 ## 1. Problem Definition
 
